@@ -99,7 +99,7 @@ mamba:
 If not installing from a wheel, CyRK will attempt to install `Cython` and `Numpy` in order to compile the source code. A "C++ 20" compatible compiler is required.
 Compiling CyRK has been tested on the latest versions of Windows, Ubuntu, and MacOS. Your milage may vary if you are using an older or different operating system.
 Most platform's default compiler will work to build CyRK: MSVC on Windows, GCC on Linux, and Apple's clang on MacOS (`xcode-select --install`).
-After everything has been compiled, cython will be uninstalled and CyRK's runtime dependencies (see the pyproject.toml file for the latest list) will be installed instead.
+After everything has been compiled, cython will be uninstalled and CyRK's runtime dependencies (listed in setup.py) will be installed instead.
 
 A new installation of CyRK can be tested quickly by running the following from a python console.
 ```python
@@ -111,6 +111,38 @@ test_cysolver()
 test_nbrk()
 # Should see "CyRK's nbsolve_ivp was tested successfully."
 ```
+
+### Optional SciPy LAPACK backend
+
+Source builds can reuse the LAPACK implementation used by the installed SciPy:
+
+```bash
+python -m pip install "setuptools>=64" wheel "cython>=3" "numpy>=1.22,<2.6" "scipy>=1.9.3"
+CYRK_USE_SCIPY_LU_BACKEND=1 python -m pip install --no-build-isolation --no-cache-dir .
+```
+
+On PowerShell, set `$env:CYRK_USE_SCIPY_LU_BACKEND = "1"` before the second command.
+SciPy is already a CyRK runtime dependency. The bridge uses SciPy's public Cython LAPACK API;
+it does not search for or link directly to private NumPy/SciPy libraries. Native function pointers
+are initialized with the GIL during extension import. Dense real, dense complex, and banded LU
+calls then run without Python dispatch or acquiring the GIL, including in parallel integrations.
+This also follows the LAPACK provider chosen by SciPy rather than requiring OpenBLAS specifically.
+
+This backend requires SciPy's Cython LAPACK API to use 32-bit integers (LP64), matching CyRK's
+`int` pivot arrays. Building against an ILP64 Cython API fails on incompatible pointer types;
+loading against an incompatible SciPy API fails its capsule signature checks during import.
+Build isolation must be disabled so the bridge builds against the intended SciPy installation.
+Set `CYRK_USE_SCIPY_LU_BACKEND=0` (the default), or unset it, to use the internal implementation.
+The switch accepts only `0` and `1`. Rebuild after changing it.
+Switching backends forces recompilation of cached objects.
+
+Downstream Cython extensions that compile the solver can select the same backend by defining
+`CYRK_USE_SCIPY_LU_BACKEND=1`, adding CyRK's `cy` directory to their include paths, and including
+`CyRK/cy/lu_initialize.pxi` in their `.pyx` for module initialization.
+Native code using this backend directly must call `c_lu_initialize()`
+with the GIL held before any LU calls and requires a running Python interpreter and the compiled
+`CyRK.cy.scipy_lapack` bridge. Use the internal backend for standalone C++.
+Pivot arrays must always be passed to the matching backend's solve without modification.
 
 ### Installation Troubleshooting
 

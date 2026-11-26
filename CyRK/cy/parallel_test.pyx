@@ -1,5 +1,7 @@
 # distutils: language = c++
 # cython: boundscheck=False, wraparound=False, nonecheck=False, cdivision=True, initializedcheck=False
+include "CyRK/cy/lu_initialize.pxi"
+
 """ Checks that CySolver can be driven from several C++ threads at once.
 
 Every job solves the same Lotka-Volterra problem through `c_cysolve_batch`, and the results are compared with the
@@ -123,7 +125,8 @@ cdef void set_lotkavolterra_args(vector[char]& args_vec) noexcept nogil:
     args_dbl_ptr[3] = 1.0
 
 
-def _run_batch(size_t num_threads, bint share_args, size_t num_runs = NUM_RUNS, double t_end = T_END):
+def _run_batch(size_t num_threads, bint share_args, size_t num_runs = NUM_RUNS, double t_end = T_END,
+               ODEMethod method = ODEMethod.RK45):
     """ Solve `num_runs` identical problems over `num_threads` threads, check the results, and return the time in ms.
 
     With `share_args` every job reads one shared argument vector; otherwise each job gets its own copy.
@@ -145,7 +148,7 @@ def _run_batch(size_t num_threads, bint share_args, size_t num_runs = NUM_RUNS, 
     jobs.reserve(num_runs)
     cdef c_CySolveJob job
     for i in range(num_runs):
-        results[i] = move(make_unique[CySolverResult](ODEMethod.RK45))
+        results[i] = move(make_unique[CySolverResult](method))
         job = c_CySolveJob()
         job.solution_ptr = results[i].get()
         job.diffeq_ptr   = lotkavolterra_diffeq

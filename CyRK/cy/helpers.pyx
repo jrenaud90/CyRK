@@ -2,6 +2,8 @@
 # cython: boundscheck=False, wraparound=False, nonecheck=False, cdivision=True, initializedcheck=False
 
 
+include "CyRK/cy/lu_initialize.pxi"
+
 cdef void interpolate_from_solution_list(
         double* y_result_ptr,
         int num_y,
