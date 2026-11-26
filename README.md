@@ -99,7 +99,7 @@ mamba:
 If not installing from a wheel, CyRK will attempt to install `Cython` and `Numpy` in order to compile the source code. A "C++ 20" compatible compiler is required.
 Compiling CyRK has been tested on the latest versions of Windows, Ubuntu, and MacOS. Your milage may vary if you are using an older or different operating system.
 Most platform's default compiler will work to build CyRK: MSVC on Windows, GCC on Linux, and Apple's clang on MacOS (`xcode-select --install`).
-After everything has been compiled, cython will be uninstalled and CyRK's runtime dependencies (listed in setup.py) will be installed instead.
+Build isolation keeps Cython and the other build dependencies separate from the installed package. CyRK's runtime dependencies are listed in `pyproject.toml`.
 
 A new installation of CyRK can be tested quickly by running the following from a python console.
 ```python
@@ -142,6 +142,7 @@ Downstream Cython extensions that compile the solver can select the same backend
 Native code using this backend directly must call `c_lu_initialize()`
 with the GIL held before any LU calls and requires a running Python interpreter and the compiled
 `CyRK.cy.scipy_lapack` bridge. Use the internal backend for standalone C++.
+The native `noexcept` LU interface fails fast with an initialization diagnostic if this step is omitted.
 Pivot arrays must always be passed to the matching backend's solve without modification.
 
 ### Installation Troubleshooting

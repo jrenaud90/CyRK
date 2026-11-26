@@ -131,15 +131,23 @@ class build_ext(_build_ext):
 
     def run(self):
         # Distutils does not consider compiler macros when deciding whether an object is current.
-        # Force recompilation when reusing a build directory with a different LU backend.
+        # Track the destination as well: another output can share these object files,
+        # while this destination still contains a binary built with a different backend.
         backend_marker = os.path.join(self.build_temp, 'cyrk-lu-backend')
+        build_signature = json.dumps([use_scipy_lu_backend, os.path.realpath(self.build_lib)])
         try:
             with open(backend_marker) as marker_file:
-                previous_backend = marker_file.read()
+                previous_signature = marker_file.read()
         except FileNotFoundError:
-            previous_backend = None
-        if previous_backend != use_scipy_lu_backend:
+            previous_signature = None
+        if previous_signature != build_signature:
             self.force = True
+            # A failed switch can leave partially rebuilt binaries and objects.
+            # Do not let a retry trust the previous successful build's stamp.
+            try:
+                os.remove(backend_marker)
+            except FileNotFoundError:
+                pass
 
         print(f'!-- Cythonizing CyRK (Python v{sys.version}; NumPy v{np.__version__}; Cython v{Cython.__version__})')
         cythonized_extensions = cythonize(
@@ -167,7 +175,7 @@ class build_ext(_build_ext):
         super().run()
         os.makedirs(self.build_temp, exist_ok=True)
         with open(backend_marker, 'w') as marker_file:
-            marker_file.write(use_scipy_lu_backend)
+            marker_file.write(build_signature)
 
 
 if __name__ == '__main__':

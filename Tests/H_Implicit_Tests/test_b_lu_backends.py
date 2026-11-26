@@ -50,9 +50,9 @@ cdef extern from *:
     """
     int cyrk_check_lu() noexcept nogil
 
-c_lu_initialize()
-
-def run():
+def run(bint initialize=True):
+    if initialize:
+        c_lu_initialize()
     with nogil:
         cyrk_check_lu()
 ''')
@@ -74,6 +74,18 @@ setup(ext_modules=cythonize([Extension(
                    check=True, capture_output=True, text=True,
                    env={**os.environ, 'OPENBLAS_NUM_THREADS': '1',
                         'PYTHONPATH': package_parent + os.pathsep + os.environ.get('PYTHONPATH', '')})
+    if os.name != 'nt':
+        # A missing initialization must give an actionable diagnostic, not a null-pointer crash.
+        missing_init = subprocess.run([sys.executable, '-c', '''
+import resource
+resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+import check
+check.run(False)
+'''], cwd=tmp_path, capture_output=True, text=True,
+            env={**os.environ, 'PYTHONPATH': package_parent})
+        assert missing_init.returncode != 0
+        assert 'CyRK SciPy LU backend is not initialized' in missing_init.stderr
+        assert 'lu_initialize.pxi' in missing_init.stderr
 
 
 def test_scipy_rejects_incompatible_api():

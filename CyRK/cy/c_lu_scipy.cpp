@@ -1,6 +1,25 @@
 // Included by c_lu.cpp only for CYRK_USE_SCIPY_LU_BACKEND=1.
 #include "c_lu.hpp"
 #include "scipy_lapack_api.h"
+#include <cstdio>
+#include <cstdlib>
+
+namespace {
+template <typename Function>
+Function require_lu_function(Function function) noexcept
+{
+    if (function == nullptr)
+    {
+        std::fputs(
+            "CyRK SciPy LU backend is not initialized. Include CyRK/cy/lu_initialize.pxi "
+            "in the calling Cython module, or call c_lu_initialize() with the GIL held "
+            "before starting native solver threads.\n", stderr);
+        std::fflush(stderr);
+        std::abort();
+    }
+    return function;
+}
+}
 
 int c_lu_initialize()
 {
@@ -11,33 +30,33 @@ int c_lu_initialize()
 
 size_t c_dense_lu_factor(size_t n, double* matrix, int* pivots) noexcept
 {
-    return dense_factor(n, matrix, pivots);
+    return require_lu_function(dense_factor)(n, matrix, pivots);
 }
 
 void c_dense_lu_solve(size_t n, const double* matrix, const int* pivots, double* rhs) noexcept
 {
-    dense_solve(n, matrix, pivots, rhs);
+    require_lu_function(dense_solve)(n, matrix, pivots, rhs);
 }
 
 size_t c_complex_dense_lu_factor(size_t n, std::complex<double>* matrix, int* pivots) noexcept
 {
-    return complex_factor(n, matrix, pivots);
+    return require_lu_function(complex_factor)(n, matrix, pivots);
 }
 
 void c_complex_dense_lu_solve(size_t n, const std::complex<double>* matrix, const int* pivots,
                             std::complex<double>* rhs) noexcept
 {
-    complex_solve(n, matrix, pivots, rhs);
+    require_lu_function(complex_solve)(n, matrix, pivots, rhs);
 }
 
 size_t c_banded_lu_factor(size_t n, size_t lower, size_t upper, double* matrix,
                          size_t stride, int* pivots) noexcept
 {
-    return band_factor(n, lower, upper, matrix, stride, pivots);
+    return require_lu_function(band_factor)(n, lower, upper, matrix, stride, pivots);
 }
 
 void c_banded_lu_solve(size_t n, size_t lower, size_t upper, const double* matrix,
                       size_t stride, const int* pivots, double* rhs) noexcept
 {
-    band_solve(n, lower, upper, matrix, stride, pivots, rhs);
+    require_lu_function(band_solve)(n, lower, upper, matrix, stride, pivots, rhs);
 }
