@@ -6,6 +6,8 @@
 # using a root-finding algorithm. By default, all zeros will be found. The solver looks for a sign change over each
 # step, so if multiple zero crossings occur within one step, events may be missed. "
 
+include "CyRK/cy/lu_initialize.pxi"
+
 from libc.stdio cimport printf
 
 from libcpp cimport bool as cpp_bool

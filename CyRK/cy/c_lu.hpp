@@ -7,7 +7,8 @@
 
    These routines cover the small subset of LAPACK (dgetrf / dgetrs / dgbtrf / dgbtrs) that the
    BDF and LSODA solvers require. They are implemented here so that CyRK does not need to link
-   against an external BLAS/LAPACK library.
+   against an external BLAS/LAPACK library by default. CYRK_USE_SCIPY_LU_BACKEND=1
+   reuses SciPy's LAPACK; 0 (or an undefined macro) selects the internal implementation.
 
    All matrices use LAPACK's column-major storage: entry (row, col) of a dense `num_rows` square
    matrix lives at `matrix_ptr[row + col * num_rows]`.
@@ -19,8 +20,8 @@
 */
 
 // Factor a dense square matrix in place using partial pivoting (equivalent to LAPACK's dgetrf).
-// `pivot_ptr` must hold at least `num_rows` entries; on exit `pivot_ptr[k]` is the zero-based
-// index of the row that was swapped with row k.
+// `pivot_ptr` must hold at least `num_rows` entries. Treat its contents as opaque and pass them
+// to the matching solve: indices are zero-based internally and one-based with external LAPACK backends.
 // Returns 0 on success or the one-based index of the first exactly-zero pivot.
 size_t c_dense_lu_factor(
     const size_t num_rows,
@@ -68,3 +69,10 @@ void c_banded_lu_solve(
     const size_t band_stride,
     const int* pivot_ptr,
     double* rhs_ptr) noexcept;
+
+// Called with the GIL during extension initialization, before any native solver runs.
+#if defined(CYRK_USE_SCIPY_LU_BACKEND) && CYRK_USE_SCIPY_LU_BACKEND
+int c_lu_initialize();
+#else
+inline int c_lu_initialize() { return 0; }
+#endif

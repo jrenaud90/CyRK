@@ -1,3 +1,6 @@
+#if defined(CYRK_USE_SCIPY_LU_BACKEND) && CYRK_USE_SCIPY_LU_BACKEND
+#include "c_lu_scipy.cpp"
+#else
 #include <cmath>
 #include <algorithm>
 
@@ -331,3 +334,5 @@ void c_banded_lu_solve(
         }
     }
 }
+
+#endif  // external LU backend

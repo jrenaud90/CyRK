@@ -1,6 +1,8 @@
 # distutils: language = c++
 # cython: boundscheck=False, wraparound=False, nonecheck=False, cdivision=True, initializedcheck=False
 
+include "CyRK/cy/lu_initialize.pxi"
+
 from libc.stdint cimport uintptr_t
 
 def get_status_message_buffer_func_ptr():

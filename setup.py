@@ -6,6 +6,8 @@ extension list itself is kept in "cython_extensions.json" so it can be read with
 
 Build-time switches (environment variables):
     CYRK_NO_AVX2: build the x86-64 extensions without AVX2/FMA. "CyRK/_cpu_check.py" reads the same variable.
+    CYRK_USE_SCIPY_LU_BACKEND=0/1: use internal LU (default) or SciPy's native LAPACK API.
+        For 1, install SciPy and build without isolation.
 """
 import os
 import sys
@@ -58,6 +60,19 @@ else:
 
 macro_list = [('NPY_NO_DEPRECATED_API', 'NPY_1_9_API_VERSION')]
 
+use_scipy_lu_backend = os.environ.get('CYRK_USE_SCIPY_LU_BACKEND', '0')
+if use_scipy_lu_backend not in ('0', '1'):
+    raise ValueError('CYRK_USE_SCIPY_LU_BACKEND must be 0 or 1.')
+macro_list.append(('CYRK_USE_SCIPY_LU_BACKEND', use_scipy_lu_backend))
+if use_scipy_lu_backend == '1':
+    try:
+        import scipy
+    except ImportError as exc:
+        raise RuntimeError(
+            'CYRK_USE_SCIPY_LU_BACKEND=1 requires SciPy in the build environment. '
+            'Install scipy first, then build with --no-build-isolation.'
+        ) from exc
+
 # ======================================================================================================================
 # Extension Modules
 # ======================================================================================================================
@@ -75,6 +90,11 @@ global_include_dirs = [
     ]
 
 cython_extensions = list()
+if use_scipy_lu_backend == '1':
+    cython_extensions.append(Extension(
+        'CyRK.cy.scipy_lapack', ['CyRK/cy/scipy_lapack.pyx'], language='c++',
+        extra_compile_args=extra_compile_args + [cpp_standard_flag],
+    ))
 for ext_data in cython_ext_dict.values():
     specific_compile_args = extra_compile_args + ext_data['compile_args']
     if ext_data['is_cpp']:
@@ -110,6 +130,25 @@ class build_ext(_build_ext):
     """
 
     def run(self):
+        # Distutils does not consider compiler macros when deciding whether an object is current.
+        # Track the destination as well: another output can share these object files,
+        # while this destination still contains a binary built with a different backend.
+        backend_marker = os.path.join(self.build_temp, 'cyrk-lu-backend')
+        build_signature = json.dumps([use_scipy_lu_backend, os.path.realpath(self.build_lib)])
+        try:
+            with open(backend_marker) as marker_file:
+                previous_signature = marker_file.read()
+        except FileNotFoundError:
+            previous_signature = None
+        if previous_signature != build_signature:
+            self.force = True
+            # A failed switch can leave partially rebuilt binaries and objects.
+            # Do not let a retry trust the previous successful build's stamp.
+            try:
+                os.remove(backend_marker)
+            except FileNotFoundError:
+                pass
+
         print(f'!-- Cythonizing CyRK (Python v{sys.version}; NumPy v{np.__version__}; Cython v{Cython.__version__})')
         cythonized_extensions = cythonize(
             self.extensions,
@@ -134,9 +173,13 @@ class build_ext(_build_ext):
         if not self.parallel:
             self.parallel = num_threads
         super().run()
+        os.makedirs(self.build_temp, exist_ok=True)
+        with open(backend_marker, 'w') as marker_file:
+            marker_file.write(build_signature)
 
 
-setup(
-    ext_modules=cython_extensions,
-    cmdclass={'build_ext': build_ext},
+if __name__ == '__main__':
+    setup(
+        ext_modules=cython_extensions,
+        cmdclass={'build_ext': build_ext},
     )

@@ -308,3 +308,21 @@ jobs:
       - name: Run pytest
         working-directory: ${{ runner.temp }}
         run: pytest -n logical --capture=sys --durations=25 "${{ github.workspace }}/Tests"
+
+      # Exercise the optional backend on every OS, without doubling the full Python matrix.
+      - name: Install SciPy backend build dependencies
+        if: matrix.python-version == '3.14'
+        run: python -m pip install "scipy>=1.9.3" "cython>=3" "setuptools>=64" wheel "numpy>=1.22,<2.6"
+
+      - name: Rebuild with SciPy LAPACK
+        if: matrix.python-version == '3.14'
+        env:
+          CYRK_USE_SCIPY_LU_BACKEND: '1'
+        run: python -m pip install -v --no-build-isolation --no-deps --no-cache-dir --force-reinstall .
+
+      - name: Test SciPy LAPACK implicit and parallel solvers
+        if: matrix.python-version == '3.14'
+        working-directory: ${{ runner.temp }}
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+        run: pytest --capture=sys "${{ github.workspace }}/Tests/H_Implicit_Tests" "${{ github.workspace }}/Tests/E_CySolver_Tests/test_c_parallel.py"

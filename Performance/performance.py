@@ -1,4 +1,5 @@
 import os.path
+from pathlib import Path
 
 import timeit
 from datetime import datetime
@@ -39,7 +40,7 @@ CySolverLargeY = 9
 CySolverLargeYSimple = 10
 CySolverRobertson = 11
 
-performance_filename = 'cyrk_performance.csv'
+RESULTS_DIRECTORY = Path(__file__).resolve().parent / 'results'
 diffeqs = {
     'Lotkavolterra'  : (lotkavolterra_cy, lotkavolterra_nb, lotkavolterra_args, lotkavolterra_y0,
                         (lotkavolterra_time_span_1, lotkavolterra_time_span_2), CySolverLotkavolterra_Int),
@@ -126,7 +127,8 @@ def make_performance_file(integration_method_name):
     if integration_method_name not in integration_methods:
         raise ValueError
 
-    performance_filename = f'cyrk_performance-{integration_method_name}.csv'
+    RESULTS_DIRECTORY.mkdir(parents=True, exist_ok=True)
+    performance_filename = RESULTS_DIRECTORY / f'cyrk_performance-{integration_method_name}.csv'
 
     # Build Headers
     header_0 = '(all times in ms),'
@@ -165,7 +167,7 @@ def run_performance(integration_method_name):
     int_method_str = integration_method_name
     run_numba = int_method is not None
     is_implicit = integration_method_name in implicit_methods
-    performance_filename = f'cyrk_performance-{integration_method_name}.csv'
+    performance_filename = RESULTS_DIRECTORY / f'cyrk_performance-{integration_method_name}.csv'
 
     from CyRK import __version__, pysolve_ivp, nbsolve_ivp
     print(f'Running Performance for CyRK v{__version__} and {integration_method_name}.')
@@ -273,7 +275,7 @@ def run_performance(integration_method_name):
 if __name__ == '__main__':
 
     for integration_method_name in integration_methods:
-        performance_filename = f'cyrk_performance-{integration_method_name}.csv'
+        performance_filename = RESULTS_DIRECTORY / f'cyrk_performance-{integration_method_name}.csv'
 
         # Check if performance file exists. Create it if it does not.
         if not os.path.isfile(performance_filename):

@@ -32,6 +32,10 @@ include CyRK/cy/c_lsoda.hpp
 include CyRK/cy/radau.cpp
 include CyRK/cy/radau.hpp
 include CyRK/cy/c_lu.cpp
+include CyRK/cy/c_lu_scipy.cpp
+include CyRK/cy/scipy_lapack.pyx
+include CyRK/cy/scipy_lapack_api.h
+include CyRK/cy/lu_initialize.pxi
 include CyRK/cy/c_lu.hpp
 include CyRK/cy/cysolve.cpp
 include CyRK/cy/cysolve.hpp

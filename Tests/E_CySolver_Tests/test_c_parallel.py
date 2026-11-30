@@ -1,8 +1,10 @@
 """ Checks that CySolver can be driven from several C++ threads at once (see CyRK/cy/parallel_test.pyx). """
 import os
 import warnings
+import pytest
 
-from CyRK.cy.parallel_test import run_dense_output_threads_test, run_parallel_common_args_test, run_parallel_test
+from CyRK import ODEMethod
+from CyRK.cy.parallel_test import _run_batch, run_dense_output_threads_test, run_parallel_common_args_test, run_parallel_test
 
 cpu_count = os.cpu_count() or 1
 
@@ -36,6 +38,13 @@ def test_cysolver_parallel():
 def test_cysolver_parallel_common_args():
     """ Every job reads the same argument vector, which the solver must treat as read only. """
     _check_threads(run_parallel_common_args_test, "test_cysolver_parallel_common_args")
+
+
+@pytest.mark.parametrize('method', (ODEMethod.BDF, ODEMethod.RADAU))
+@pytest.mark.parametrize('share_args', (False, True))
+def test_implicit_cysolver_parallel(method, share_args):
+    # BDF and Radau exercise real and complex LU from native threads with the GIL released.
+    _run_batch(4, share_args, num_runs=8, t_end=2.0, method=method)
 
 
 def test_dense_output_read_from_several_threads():
